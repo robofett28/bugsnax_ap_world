@@ -10,6 +10,7 @@ from .Items import item_table, ItemData, FILLER_ITEM_NAMES, MAX_GOLDEN_SNAX
 from .Locations import location_table
 from .Options import BugsnaxOptions
 from .Rules import location_rules
+from rule_builder.rules import Has, HasAll, True_
 
 def _launch_client():
     try:
@@ -99,19 +100,15 @@ class BugsnaxWorld(World):
     def set_rules(self):
         for loc_name, rule in location_rules.items():
             location = self.multiworld.get_location(loc_name, self.player)
-            set_rule(location, lambda state, rule=rule: rule(state, self.player))
+            self.set_rule(location, rule)
 
         goal_tools = ["Sauce Slinger", "Buggy Ball", "Trip Shot", "SnakGrappler", "Lunchpad"]
         golden_snax_required = self.options.golden_snax_required.value
 
-        def goal_rule(state, tools=goal_tools, required=golden_snax_required, player=self.player):
-            return state.has_all(set(tools), player) and state.has("Golden Snax", player, required)
-
         goal_location = self.multiworld.get_location("Bugsnax Goal", self.player)
-        set_rule(goal_location, goal_rule)
+        self.set_rule(goal_location, HasAll(*goal_tools) & Has("Golden Snax", count=golden_snax_required))
 
-        self.multiworld.completion_condition[self.player] = \
-            lambda state: state.has("Victory", self.player)
+        self.set_completion_rule(Has("Victory"))
 
     def create_items(self):
         required = self.options.golden_snax_required.value
