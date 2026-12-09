@@ -11,7 +11,6 @@ from .Locations import location_table
 from .Options import BugsnaxOptions
 from .Rules import location_rules
 
-
 def _launch_client():
     try:
         from .client.launcher import launch
@@ -68,6 +67,15 @@ class BugsnaxWorld(World):
     item_name_to_id = {name: data.code for name, data in item_table.items()}
     location_name_to_id = location_table
 
+    ut_can_gen_without_yaml = True
+
+    def generate_early(self) -> None:
+        passthrough = getattr(self.multiworld, "re_gen_passthrough", {})
+        if self.game in passthrough:
+            for key, value in passthrough[self.game].items():
+                if hasattr(self.options, key):
+                    getattr(self.options, key).value = value
+
     def create_regions(self):
         menu = Region("Menu", self.player, self.multiworld)
         snaxburg = Region("Snaxburg", self.player, self.multiworld)
@@ -82,14 +90,10 @@ class BugsnaxWorld(World):
             location = BugsnaxLocation(self.player, loc_name, loc_id, snaxburg)
             snaxburg.locations.append(location)
             if loc_name == "Complete the Final Mission":
-                token_data = item_table["Story Complete Token"]
-                location.place_locked_item(
-                    BugsnaxItem("Story Complete Token", token_data.classification,
-                                token_data.code, self.player))
+                location.place_locked_item(self.create_item("Story Complete Token"))
 
         goal_event = BugsnaxLocation(self.player, "Bugsnax Goal", None, snaxburg)
-        goal_event.place_locked_item(
-            BugsnaxItem("Victory", ItemClassification.progression, None, self.player))
+        goal_event.place_locked_item(self.create_item("Victory"))
         snaxburg.locations.append(goal_event)
 
     def set_rules(self):
@@ -134,9 +138,14 @@ class BugsnaxWorld(World):
                 count = data.count
 
             for _ in range(count):
-                pool.append(BugsnaxItem(name, data.classification, data.code, self.player))
+                pool.append(self.create_item(name))
 
         self.multiworld.itempool += pool
+
+    def create_item(self, name: str) -> BugsnaxItem:
+        if name == "Victory":
+            return BugsnaxItem("Victory", ItemClassification.progression, None, self.player)
+        return BugsnaxItem(name, item_table[name].classification, item_table[name].code, self.player)
 
     def fill_slot_data(self):
         return {
